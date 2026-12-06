@@ -25,7 +25,11 @@
       e.stopPropagation(); // don't pause/play the video underneath
       btn.textContent = 'Starting…';
       let r;
-      try { r = await chrome.runtime.sendMessage({ type: 'video', src: video.currentSrc }); }
+      // On Instagram: links to the post this video belongs to (feed), then the page itself.
+      const links = /(^|\.)instagram\.com$/.test(location.hostname)
+        ? [...(video.closest('article')?.querySelectorAll('a[href]') || [])].map((a) => a.href).concat(location.href)
+        : [];
+      try { r = await chrome.runtime.sendMessage({ type: 'video', src: video.currentSrc, links }); }
       catch { r = { ok: false, error: 'Extension was reloaded. Refresh this page.' }; }
       btn.textContent = r.ok ? '✓ Started' : r.error;
       btn.title = r.ok ? '' : r.error;

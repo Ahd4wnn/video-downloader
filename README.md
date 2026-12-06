@@ -55,6 +55,17 @@ If you move this folder later, run `install.py` again, because it saves the fold
 
 Tip: start playing the video before you open the popup, so the page has loaded its stream.
 
+### Instagram reels
+
+Instagram reels need the MP4 helper. The helper uses yt-dlp, which downloads the reel and joins its separate video and audio into one MP4.
+
+- **In the feed or the Reels tab:** click **⬇ Download** on the reel.
+- **On a reel's own page** (`instagram.com/reel/...` or `/p/...`): click the toolbar icon. The reel is at the top of the list.
+
+Instagram often won't show reels to logged-out visitors. So the extension passes your Chrome cookies for instagram.com (and no other site) to the helper. The helper writes them to a temporary file for yt-dlp and deletes the file when the download ends. That way, any reel you can watch while logged in can be downloaded.
+
+If a reel fails with a "login required" or "rate-limit" error, make sure you're logged in to Instagram in Chrome. Update yt-dlp with `yt-dlp -U` (or `winget upgrade yt-dlp`), because Instagram changes often.
+
 ## Limits
 
 - DRM-protected video (most paid streaming services) can't be saved.

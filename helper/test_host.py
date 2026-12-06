@@ -1,7 +1,7 @@
 import json, struct, subprocess, sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from host import build_cmd, parse_line, safe_name
+from host import build_cmd, cookie_file, parse_line, safe_name
 
 
 def call(msg):
@@ -23,6 +23,18 @@ class HostTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_cmd("yt-dlp", None, {"url": "--exec=calc"}, Path("."))
         self.assertNotIn("--referer", build_cmd("y", None, {"url": "https://a", "referer": "file:///x"}, Path(".")))
+
+    def test_cookies(self):
+        self.assertIsNone(cookie_file(None))
+        self.assertIsNone(cookie_file([{"domain": ".instagram.com", "name": "x", "value": "a\nb"}]))
+        path = cookie_file([{"domain": ".instagram.com", "path": "/", "secure": True, "expirationDate": 1.9e9, "name": "sessionid", "value": "abc"}])
+        try:
+            self.assertEqual(Path(path).read_text().splitlines()[1].split("\t"),
+                             [".instagram.com", "TRUE", "/", "TRUE", "1900000000", "sessionid", "abc"])
+            cmd = build_cmd("y", None, {"url": "https://www.instagram.com/reel/abc/"}, Path("."), path)
+            self.assertEqual(cmd[cmd.index("--cookies") + 1], path)
+        finally:
+            Path(path).unlink()
 
     def test_parse(self):
         self.assertEqual(parse_line("PROGRESS  45.3%|2.50MiB/s|00:31\n"), {"type": "progress", "percent": 45.3, "speed": "2.50MiB/s", "eta": "00:31"})

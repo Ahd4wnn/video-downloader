@@ -58,9 +58,13 @@ function helperMode() {
   status('Ready. Saves to your Downloads folder as MP4.');
   $('save').textContent = 'Download as MP4';
   $('save').disabled = false;
-  $('save').onclick = () => {
+  $('save').onclick = async () => {
     $('save').disabled = true;
     status('Starting…');
+    // Instagram often wants a login for reels, so yt-dlp gets your instagram.com cookies (only those).
+    const cookies = kind === 'page'
+      ? (await chrome.cookies.getAll({ domain: 'instagram.com' })).map(({ domain, path, secure, expirationDate, name, value }) => ({ domain, path, secure, expirationDate, name, value }))
+      : undefined;
     let finished = false;
     const port = chrome.runtime.connectNative(HOST); // closing this tab cancels the download
     port.onMessage.addListener((m) => {
@@ -87,7 +91,7 @@ function helperMode() {
       status('Failed: the helper stopped. ' + (chrome.runtime.lastError?.message || ''), 'err');
       $('save').disabled = false;
     });
-    port.postMessage({ action: 'download', url: params.get('url'), name, referer: params.get('referer') });
+    port.postMessage({ action: 'download', url: params.get('url'), name, referer: params.get('referer'), cookies });
   };
 }
 
@@ -95,7 +99,7 @@ let helper = null;
 try { helper = await chrome.runtime.sendNativeMessage(HOST, { action: 'ping' }); } catch { /* helper not installed */ }
 if (helper?.ytdlp) helperMode();
 else if (kind === 'hls') await browserMode();
-else status(`This ${kind === 'dash' ? 'DASH stream' : 'video'} needs the MP4 helper. Run "python helper/install.py" once, then restart Chrome.`, 'err');
+else status(`This ${{ dash: 'DASH stream', page: 'Instagram reel' }[kind] || 'video'} needs the MP4 helper. Run "python helper/install.py" once, then restart Chrome.`, 'err');
 
 // Fallback without the helper: HLS only, remuxed to MP4 in the browser.
 async function browserMode() {

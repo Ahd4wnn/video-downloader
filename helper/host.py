@@ -11,6 +11,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -34,7 +35,25 @@ def safe_name(name):
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", name or "").strip(" .")[:120] or "video"
 
 
-def build_cmd(ytdlp, ffmpeg, req, out_dir):
+def cookie_file(cookies):
+    """Writes the browser's cookies as a Netscape cookie file for yt-dlp; returns its path or None."""
+    lines = ["# Netscape HTTP Cookie File"]
+    for c in cookies or []:
+        fields = [str(c.get(k, "")) for k in ("domain", "path", "name", "value")]
+        if any(ch in f for f in fields for ch in "\t\r\n") or not fields[0] or not fields[2]:
+            continue  # a tab or newline would break the file format
+        domain, path, name, value = fields
+        lines.append("\t".join([domain, "TRUE" if domain.startswith(".") else "FALSE", path or "/",
+                                 "TRUE" if c.get("secure") else "FALSE", str(int(c.get("expirationDate") or 0)), name, value]))
+    if len(lines) == 1:
+        return None
+    fd, path = tempfile.mkstemp(suffix=".txt", prefix="vg-cookies-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def build_cmd(ytdlp, ffmpeg, req, out_dir, cookies=None):
     url = req.get("url", "")
     if not re.match(r"^https?://", url):
         raise ValueError("Only http(s) URLs can be downloaded")
@@ -51,6 +70,8 @@ def build_cmd(ytdlp, ffmpeg, req, out_dir):
         cmd += ["--ffmpeg-location", ffmpeg]
     if re.match(r"^https?://", req.get("referer") or ""):
         cmd += ["--referer", req["referer"]]
+    if cookies:
+        cmd += ["--cookies", cookies]
     return cmd + ["--", url]  # "--" so a URL can never be read as an option
 
 
@@ -73,10 +94,17 @@ def download(req):
     ytdlp = shutil.which("yt-dlp")
     if not ytdlp:
         return send({"type": "error", "error": "yt-dlp was not found. Install it (winget install yt-dlp) and restart Chrome."})
+    cookies = cookie_file(req.get("cookies"))
     try:
-        cmd = build_cmd(ytdlp, shutil.which("ffmpeg"), req, OUT_DIR)
+        run(build_cmd(ytdlp, shutil.which("ffmpeg"), req, OUT_DIR, cookies))
     except ValueError as e:
-        return send({"type": "error", "error": str(e)})
+        send({"type": "error", "error": str(e)})
+    finally:
+        if cookies:
+            Path(cookies).unlink(missing_ok=True)  # holds login cookies: never leave it behind
+
+
+def run(cmd):
     proc = subprocess.Popen(
         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
         text=True, encoding="utf-8", errors="replace",

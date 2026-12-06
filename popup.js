@@ -1,13 +1,15 @@
-import { safeName } from './classify.js';
+import { instagramPost, safeName } from './classify.js';
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const store = await chrome.storage.session.get(['tab' + tab.id, 'thumb' + tab.id]);
 const list = store['tab' + tab.id] || [];
+const post = instagramPost(tab.url);
+if (post) list.unshift({ url: post, kind: 'page', size: 0 });
 const thumb = store['thumb' + tab.id];
 const title = safeName(tab.title);
 const mb = (n) => (!n ? '' : n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : (n / 1048576).toFixed(1) + ' MB');
 const host = (u) => new URL(u).hostname.replace(/^www\./, '');
-const KIND = { hls: 'Stream', file: 'File', dash: 'DASH' };
+const KIND = { page: 'Reel', hls: 'Stream', file: 'File', dash: 'DASH' };
 const $ = (sel, root = document) => root.querySelector(sel);
 
 function el(html) {
@@ -53,7 +55,7 @@ if (list.length) {
 }
 
 // Streams first (they're the whole lecture), then files biggest first.
-const rank = { hls: 0, file: 1, dash: 2 };
+const rank = { page: -1, hls: 0, file: 1, dash: 2 };
 const [best, ...rest] = list.sort((a, b) => rank[a.kind] - rank[b.kind] || b.size - a.size);
 
 if (best) {

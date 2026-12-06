@@ -9,7 +9,18 @@ assert.equal(classify('https://cdn.x.com/seg_001.ts', 'video/mp2t'), null);
 assert.equal(classify('https://cdn.x.com/chunk-5.m4s', 'video/mp4'), null);
 assert.equal(classify('https://x.com/app.js', 'text/javascript'), null);
 assert.equal(classify('blob:https://x.com/abc'), null);
+assert.equal(classify('https://scontent.cdninstagram.com/o1/v/t2/f2/m86/a.mp4?_nc_ht=x&bytestart=0&byteend=900'), null);
 console.log('classify: all tests passed');
+
+import { instagramPost } from './classify.js';
+assert.equal(instagramPost('https://www.instagram.com/reel/C9abc_-1/?igsh=x'), 'https://www.instagram.com/reel/C9abc_-1/');
+assert.equal(instagramPost('https://www.instagram.com/reels/C9abc/'), 'https://www.instagram.com/reel/C9abc/');
+assert.equal(instagramPost('https://instagram.com/some.user/p/C9abc/'), 'https://www.instagram.com/p/C9abc/');
+assert.equal(instagramPost('https://www.instagram.com/reels/'), null);
+assert.equal(instagramPost('https://www.instagram.com/reels/audio/123/'), null);
+assert.equal(instagramPost('https://www.instagram.com/some.user/'), null);
+assert.equal(instagramPost('https://evil.com/?https://www.instagram.com/reel/x/'), null);
+console.log('instagramPost: all tests passed');
 
 import { pickBest, safeName } from './classify.js';
 const list = [

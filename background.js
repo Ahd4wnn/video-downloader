@@ -1,4 +1,4 @@
-import { classify, pickBest, safeName } from './classify.js';
+import { classify, instagramPost, pickBest, safeName } from './classify.js';
 
 const key = (tabId) => 'tab' + tabId;
 const thumbKey = (tabId) => 'thumb' + tabId;
@@ -46,7 +46,7 @@ async function start(item, tab) {
   }
 }
 
-// From the popup: {type:'start', item, tabId}. From the on-video button: {type:'video', src}.
+// From the popup: {type:'start', item, tabId}. From the on-video button: {type:'video', src, links}.
 // From the content script: {type:'thumb', url, poster} — a preview image for the cards.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'thumb') {
@@ -60,7 +60,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   (async () => {
     const tab = sender.tab || (await chrome.tabs.get(msg.tabId));
-    const item = msg.type === 'video' ? pickBest(await getList(tab.id), msg.src) : msg.item;
+    const post = msg.type === 'video' && (msg.links || []).map(instagramPost).find(Boolean);
+    // Instagram reels: hand yt-dlp the post URL; it fetches and merges the separate video and audio.
+    const item = post ? { url: post, kind: 'page', size: 0 }
+      : msg.type === 'video' ? pickBest(await getList(tab.id), msg.src) : msg.item;
     if (!item) throw new Error('No video found yet. Press play first.');
     await start(item, tab);
   })().then(() => reply({ ok: true }), (e) => reply({ ok: false, error: e.message }));
